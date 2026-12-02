@@ -1,0 +1,67 @@
+esphome:
+  name: esp32-c3-dht22-ext
+
+esp32:
+  board: esp32-c3-devkitm-1
+  framework:
+    type: esp-idf
+
+# Wi-Fi (identique à ton exemple)
+wifi:
+  networks:
+    - ssid: !secret wifi_ssid
+      password: !secret wifi_password
+    - ssid: !secret wifi_ssid_2
+      password: !secret wifi_password_2
+  # Reconnecte automatiquement en cas de perte
+  fast_connect: true
+
+# Serveur web local (optionnel)
+# Accès web local optionnel
+web_server:
+  port: 80
+
+logger:
+
+# Enable Home Assistant API
+
+api:
+#   encryption:
+#     key: !secret api_encryption_key  # Généré automatiquement par ESPHome
+
+# OTA (mises à jour sans fil)
+ota:
+  - platform: esphome
+    #password: !secret ota_password  # Laisse vide si pas de mot de passe
+
+
+
+# Configuration du DHT22
+sensor:
+  - platform: dht
+    pin: GPIO0  # ⚠️ À adapter selon ton câblage (ex: GPIO2, GPIO3, etc.)
+    temperature:
+      name: "Température DHT22 ext"
+      id: dht22_temperature_ext
+      filters:
+        - sliding_window_moving_average:
+            window_size: 4
+            send_every: 2
+    humidity:
+      name: "Humidité DHT22 ext"
+      id: dht22_humidity_ext
+      filters:
+        - sliding_window_moving_average:
+            window_size: 4
+            send_every: 2
+    update_interval: 60s  # Lecture toutes les 60 secondes
+    model: DHT22  # ou "AM2302" (compatible)
+
+  - platform: wifi_signal
+    name: "Signal WiFi ESP32-C3-ext"
+    update_interval: 10s
+
+# Statut du capteur (pour surveiller les erreurs)
+binary_sensor:
+  - platform: status
+    name: "Statut ESP32-C3-ext"
