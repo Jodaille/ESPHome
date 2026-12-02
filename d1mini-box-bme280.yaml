@@ -1,0 +1,65 @@
+esphome:
+  name: d1mini-box
+  #name: d1-mini-bme280
+
+esp8266:
+  board: d1_mini
+
+# Enable Home Assistant API
+api:
+  password: ""
+
+ota:
+  - platform: esphome
+    password: ""
+
+# Réseaux Wi-Fi
+wifi:
+  networks:
+    - ssid: !secret wifi_ssid
+      password: !secret wifi_password
+    - ssid: !secret wifi_ssid_2
+      password: !secret wifi_password_2
+  manual_ip:
+    static_ip: 192.168.1.140
+    gateway: 192.168.1.254
+    subnet: 255.255.255.0
+# Accès web local optionnel
+web_server:
+  port: 80
+
+# Logger + OTA
+logger:
+
+i2c:
+  sda: D2  # GPIO4 sur un NodeMCU / D1 mini
+  scl: D1  # GPIO5
+  scan: true
+
+sensor:
+  - platform: bme280_i2c
+
+    temperature:
+      name: "d1mini-bme280 Temperature"
+      oversampling: 16x
+      id: d1mini_temp_box
+    pressure:
+      name: "d1mini-bme280 Pression Atmo"
+    humidity:
+      name: "d1mini-bme280 Humidite"
+      id: d1mini_humidity_box
+    address: 0x76  # ou 0x77 selon ton module
+    update_interval: 60s
+
+
+output:
+  - platform: gpio
+    pin: D4  # ou GPIO2
+    id: d1mini_led_builtin
+    inverted: true
+
+
+light:
+  - platform: binary
+    name: "d1mini_bme280 LED"
+    output: d1mini_led_builtin
