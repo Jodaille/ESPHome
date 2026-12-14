@@ -1,0 +1,50 @@
+esphome:
+  name: sonette
+
+esp32:
+  board: esp32-c3-devkitm-1
+  framework:
+    type: esp-idf
+
+# Réseaux Wi-Fi
+wifi:
+  networks:
+    - ssid: !secret wifi_ssid
+      password: !secret wifi_password
+    - ssid: !secret wifi_ssid_2
+      password: !secret wifi_password_2
+
+# Accès console/logs
+logger:
+
+# API Home Assistant (facultatif)
+# Enable Home Assistant API
+api:
+  password: ""
+
+ota:
+  - platform: esphome
+    password: ""
+
+switch:
+  - platform: gpio
+    name: "Sonette"
+    id: sonette
+    pin:
+      number: 5
+      inverted: false
+    restore_mode: ALWAYS_OFF
+    on_turn_on:
+      - delay: 200ms
+      - switch.turn_off: sonette
+
+light:
+  - platform: binary
+    name: "sonette LED"
+    output: builtin_led
+
+output:
+  - platform: gpio
+    id: builtin_led
+    pin: GPIO8
+    inverted: true
