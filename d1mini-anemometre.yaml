@@ -1,0 +1,100 @@
+# Anemometre
+esphome:
+  name: anemometre
+  friendly_name: Anémomètre
+
+esp8266:
+  board: d1_mini
+
+logger:
+
+api:
+
+ota:
+  - platform: esphome
+
+wifi:
+  networks:
+    - ssid: !secret wifi_ssid
+      password: !secret wifi_password
+    - ssid: !secret wifi_ssid_2
+      password: !secret wifi_password_2
+
+globals:
+  # Historique des RPM pour calculer la rafale
+  - id: rpm_history
+    type: std::vector<float>
+    initial_value: 'std::vector<float>(3, 0.0f)'
+
+  # Historique pour la moyenne sur 30 secondes
+  - id: rpm_average_history
+    type: std::vector<float>
+    initial_value: 'std::vector<float>(30, 0.0f)'
+
+  - id: rpm_index
+    type: int
+    initial_value: '0'
+
+  - id: rpm_average_index
+    type: int
+    initial_value: '0'
+
+sensor:
+  - platform: pulse_counter
+    id: anemometer_rpm
+    pin:
+      number: GPIO14
+      mode:
+        input: true
+        pullup: true
+      inverted: true
+
+    internal_filter: 30ms
+
+    count_mode:
+      rising_edge: DISABLE
+      falling_edge: INCREMENT
+
+    update_interval: 1s
+
+    filters:
+      - multiply: 0.5
+
+    name: "Anémomètre RPM"
+
+    on_value:
+      then:
+        - lambda: |-
+            id(rpm_history)[id(rpm_index)] = x;
+            id(rpm_index) = (id(rpm_index) + 1) % 3;
+
+            id(rpm_average_history)[id(rpm_average_index)] = x;
+            id(rpm_average_index) = (id(rpm_average_index) + 1) % 30;
+
+  # Rafale maximale sur 3 secondes
+  - platform: template
+    id: anemometer_gust
+    name: "Anémomètre Rafales"
+    unit_of_measurement: "tr/min"
+    accuracy_decimals: 0
+    update_interval: 10s
+    lambda: |-
+      float maximum = 0;
+      for (float rpm : id(rpm_history)) {
+        if (rpm > maximum) maximum = rpm;
+      }
+      return maximum;
+
+  # Moyenne sur 30 secondes
+  - platform: template
+    id: anemometer_average
+    name: "Anémomètre Moyenne"
+    unit_of_measurement: "tr/min"
+    accuracy_decimals: 0
+    update_interval: 10s
+    lambda: |-
+      float total = 0;
+      for (float rpm : id(rpm_average_history)) {
+        total += rpm;
+      }
+      return total / 30.0f;
