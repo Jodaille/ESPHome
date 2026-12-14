@@ -105,19 +105,42 @@ sensor:
       - logger.log: "Encodeur : sens horaire"
       - lambda: |-
           id(mon_ecran).turn_on();          // au cas où l'écran était éteint
-          id(page_actuelle) = (id(page_actuelle) + 1) % 6;
+          id(page_actuelle) = (id(page_actuelle) + 1) % 7;
       - component.update: mon_ecran
 
     on_anticlockwise:
       - logger.log: "Encodeur : sens antihoraire"
       - lambda: |-
           id(mon_ecran).turn_on();
-          id(page_actuelle) = (id(page_actuelle) - 1 + 6) % 6;
+          id(page_actuelle) = (id(page_actuelle) - 1 + 7) % 7;
       - component.update: mon_ecran
 
 # Trois boutons
 binary_sensor:
+  # Capteurs PIR Home Assistant
+  - platform: homeassistant
+    id: pir_zone
+    entity_id: binary_sensor.zone_sensor
+    internal: true
+    on_state:
+      then:
+        - component.update: mon_ecran
 
+  - platform: homeassistant
+    id: pir_escalier
+    entity_id: binary_sensor.zone_escalier_sensor
+    internal: true
+    on_state:
+      then:
+        - component.update: mon_ecran
+
+  - platform: homeassistant
+    id: pir_portillon
+    entity_id: binary_sensor.zone_portillon_sensor
+    internal: true
+    on_state:
+      then:
+        - component.update: mon_ecran
   # Confirmation
   - platform: gpio
     id: bouton_confirm
@@ -417,7 +440,44 @@ display:
           // it.printf(64, 5, id(police_titre), TextAlign::TOP_CENTER, "Informations");
           // it.printf(64, 32, id(police_valeur), TextAlign::CENTER, "ESP32");
           break;
+        case 6:  // Détection PIR
+          // Au moins un PIR actif ?
+          bool pir_actif = id(pir_zone).state ||
+                          id(pir_escalier).state ||
+                          id(pir_portillon).state;
 
+
+          if (pir_actif) {
+            it.printf(
+              64, 3,
+              id(police_titre),
+              TextAlign::TOP_CENTER,
+              "DETECTION"
+            );
+
+            // Zone principale
+            it.printf(5, 20, id(font_petite),
+                      TextAlign::TOP_LEFT, "Salon");
+
+            it.printf(123, 20, id(font_petite),
+                      TextAlign::TOP_RIGHT,
+                      "%s", id(pir_zone).state ? "ACTIF" : "");
+
+            it.printf(5, 34, id(font_petite),
+                      TextAlign::TOP_LEFT, "Escalier");
+
+            it.printf(123, 34, id(font_petite),
+                      TextAlign::TOP_RIGHT,
+                      "%s", id(pir_escalier).state ? "ACTIF" : "");
+
+            it.printf(5, 48, id(font_petite),
+                      TextAlign::TOP_LEFT, "Portillon");
+
+            it.printf(123, 48, id(font_petite),
+                      TextAlign::TOP_RIGHT,
+                      "%s", id(pir_portillon).state ? "ACTIF" : "");
+          }
+          break;
       }
 
 # interval:
