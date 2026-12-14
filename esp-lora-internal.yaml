@@ -1,0 +1,230 @@
+
+esphome:
+  name: esp-lora-internal
+  friendly_name: ESP LoRa Internal
+  comment: ESP_LoRa_Internal V0.22 - ESPHome V2
+  on_boot:
+    priority: -100
+    then:
+      - delay: 3s
+      - component.update: isl1208_rtc
+# esp32:
+#   board: esp32dev
+#   framework:
+#     type: esp-idf
+
+esp32:
+  variant: esp32
+  framework:
+    type: esp-idf
+
+
+
+logger:
+  level: DEBUG
+
+api:
+
+ota:
+  - platform: esphome
+
+# Réseaux Wi-Fi
+wifi:
+  networks:
+    - ssid: !secret wifi_ssid
+      password: !secret wifi_password
+    - ssid: !secret wifi_ssid_2
+      password: !secret wifi_password_2
+
+  ap:
+    ssid: "ESP-LoRa-Recovery"
+    password: "ChangeMe123"
+
+captive_portal:
+
+# ==================================================
+# I2C
+# GPIO21 = SDA
+# GPIO22 = SCL
+# ==================================================
+
+i2c:
+  - id: bus_i2c
+    sda: GPIO21
+    scl: GPIO22
+    scan: true
+    frequency: 100kHz
+
+external_components:
+  - source:
+      type: local
+      path: components
+
+# Affichage heure et date RTC
+
+
+
+# Composant ISL1208
+isl1208:
+  id: isl1208_rtc
+  time_sensor: rtc_heure
+  date_sensor: rtc_date
+  update_interval: 10s
+
+
+time:
+  - platform: sntp
+    id: heure_sntp
+    timezone: Europe/Paris
+
+    on_time_sync:
+      then:
+        - logger.log: "Synchronisation SNTP vers ISL1208"
+
+        - lambda: |-
+            if (id(isl1208_rtc).write_time(id(heure_sntp).now())) {
+              ESP_LOGI("rtc", "Ecriture RTC reussie");
+            } else {
+              ESP_LOGE("rtc", "Echec ecriture RTC");
+            }
+
+# ==================================================
+# COMMANDES GPIO
+# ==================================================
+
+switch:
+
+
+  # LED rouge
+  - platform: gpio
+    name: "LED rouge"
+    id: led_red
+    pin: GPIO33
+    restore_mode: ALWAYS_OFF
+
+  # LED verte
+  - platform: gpio
+    name: "LED verte"
+    id: led_green
+    pin: GPIO25
+    restore_mode: ALWAYS_OFF
+
+# ==================================================
+# ENTREES NUMERIQUES
+# ==================================================
+
+binary_sensor:
+  # Détecteur inclinaison 1
+  - platform: gpio
+    name: "Inclinaison 1"
+    pin:
+      number: GPIO36
+      mode: INPUT
+    filters:
+      - delayed_on: 30ms
+      - delayed_off: 30ms
+
+  # Détecteur inclinaison 2
+  - platform: gpio
+    name: "Inclinaison 2"
+    pin:
+      number: GPIO39
+      mode: INPUT
+    filters:
+      - delayed_on: 30ms
+      - delayed_off: 30ms
+
+
+# ==================================================
+# CAPTEUR TEMPERATURE / HUMIDITE HTU21D
+# Adresse I2C : 0x40
+# ==================================================
+
+sensor:
+  - platform: htu21d
+    model: htu21d
+    update_interval: 60s
+
+    temperature:
+      name: "Température"
+      id: temperature
+      accuracy_decimals: 2
+
+    humidity:
+      name: "Humidité"
+      id: humidity
+      accuracy_decimals: 1
+
+  # ==================================================
+  # MESURE BATTERIE
+  # GPIO34 / ADC1_CHANNEL_6
+  # Coefficient issu du code Arduino : 1 / 0.272
+  # ==================================================
+
+  - platform: adc
+    pin: GPIO34
+    name: "Tension batterie"
+    id: battery_voltage
+    attenuation: 12db
+    update_interval: 30s
+    filters:
+      - multiply: 3.67647
+    unit_of_measurement: "V"
+    device_class: voltage
+    state_class: measurement
+    accuracy_decimals: 2
+
+  # ==================================================
+  # MESURE ALIMENTATION EXTERNE
+  # GPIO35 / ADC1_CHANNEL_7
+  # Coefficient issu du code Arduino : 1 / 0.052
+  # ==================================================
+
+  - platform: adc
+    pin: GPIO35
+    name: "Tension alimentation externe"
+    id: external_voltage
+    attenuation: 12db
+    update_interval: 30s
+    filters:
+      - multiply: 19.23077
+    unit_of_measurement: "V"
+    device_class: voltage
+    state_class: measurement
+    accuracy_decimals: 2
+
+  # Qualité du signal Wi-Fi
+  - platform: wifi_signal
+    name: "Signal WiFi"
+    update_interval: 60s
+
+  # Temps de fonctionnement
+  - platform: uptime
+    name: "Temps de fonctionnement"
+    update_interval: 60s
+
+# ==================================================
+# INFORMATIONS WIFI
+# ==================================================
+
+text_sensor:
+  - platform: wifi_info
+    ip_address:
+      name: "Adresse IP"
+
+  - platform: template
+    name: "ISL1208 Heure"
+    id: rtc_heure
+    icon: mdi:clock
+
+  - platform: template
+    name: "ISL1208 Date"
+    id: rtc_date
+    icon: mdi:calendar
+# ==================================================
+# COMMANDES
+# ==================================================
+
+button:
+  - platform: restart
+    name: "Redémarrer ESP32"
